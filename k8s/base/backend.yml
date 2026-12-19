@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-api
+  namespace: devopslab
+  labels:
+    app: task-api
+spec:
+  replicas: 2                      # 2 instances pour la haute dispo
+  selector:
+    matchLabels:
+      app: task-api
+  strategy:
+    type: RollingUpdate            # Déploiement progressif : 0 downtime
+    rollingUpdate:
+      maxSurge:       1            # +1 pod pendant la mise à jour
+      maxUnavailable: 0            # jamais de pod en moins pendant l'update
+  template:
+    metadata:
+      labels:
+        app: task-api
+      annotations:
+        # Prometheus découvre automatiquement ce pod grâce à ces annotations
+        prometheus.io/scrape: "true"
+        prometheus.io/path:   "/actuator/prometheus"
+        prometheus.io/port:   "8080"
+    spec:
+      containers:
+        - name: task-api
+          # Remplacer par ton image réelle après le push CI/CD
+          image: ghcr.io/TON_GITHUB/devops-lab/task-api:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: task-api-config
+            - secretRef:
+                name: task-api-secret
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu:    "200m"
+            limits:
+              memory: "768Mi"
+              cpu:    "1000m"
+          # Attendre que l'app soit vraiment prête avant d'envoyer du trafic
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds:       10
+            failureThreshold:    3
+          # Redémarrer si l'app est complètement morte
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds:       20
+            failureThreshold:    3
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-api-service
+  namespace: devopslab
+spec:
+  selector:
+    app: task-api
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP

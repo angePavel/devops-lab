@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-api-config
+  namespace: devopslab
+data:
+  DB_URL:   "jdbc:postgresql://postgres-service:5432/taskdb"
+  DB_USER:  "postgres"
+  JAVA_OPTS: "-Xmx512m -Xms256m"
+
+---
+# En prod, utilisez un Secret Manager (Vault, AWS Secrets Manager...)
+# Ceci est un exemple simplifié — ne jamais committer de vrais secrets
+apiVersion: v1
+kind: Secret
+metadata:
+  name: task-api-secret
+  namespace: devopslab
+type: Opaque
+stringData:
+  DB_PASSWORD: "postgres"
